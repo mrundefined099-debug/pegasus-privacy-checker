@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,29 @@ PATCH_WARNING_DAYS = 180
 
 class AuditError(Exception):
     """An expected issue that prevents a privacy report from being produced."""
+
+
+def resolve_adb_path(requested_path: Optional[str]) -> Optional[str]:
+    if requested_path:
+        candidate = Path(requested_path).expanduser()
+        if candidate.is_file():
+            return str(candidate)
+        raise AuditError("ADB executable not found at the supplied --adb path.")
+
+    adb_path = shutil.which("adb")
+    if adb_path:
+        return adb_path
+
+    if os.name == "nt":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data:
+            candidate = (
+                Path(local_app_data) / "Android" / "Sdk" / "platform-tools" / "adb.exe"
+            )
+            if candidate.is_file():
+                return str(candidate)
+
+    return None
 
 
 def parse_devices(output: str) -> List[Tuple[str, str]]:
@@ -243,6 +267,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="select one ADB device when multiple authorized devices are connected",
     )
     parser.add_argument(
+        "--adb",
+        help="path to adb if it is not on PATH or in the standard Windows SDK location",
+    )
+    parser.add_argument(
         "--output",
         help="optional JSON report path; files are never overwritten",
     )
@@ -251,10 +279,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not args.confirm_owned_device:
         parser.error("use --confirm-owned-device only for a device you own or are authorized to audit")
 
-    adb_path = shutil.which("adb")
+    try:
+        adb_path = resolve_adb_path(args.adb)
+    except AuditError as error:
+        print("Error: {}".format(error), file=sys.stderr)
+        return 2
+
     if not adb_path:
         print(
-            "Error: ADB was not found. Install Android Platform Tools and add `adb` to PATH.",
+            "Error: ADB was not found. Install Android Platform Tools, add its folder to PATH, "
+            "or pass its executable path with --adb.",
             file=sys.stderr,
         )
         return 2

@@ -22,6 +22,27 @@ capture the screen or camera, or run arbitrary shell commands.
 - Android Platform Tools (`adb`) installed and available on `PATH`
 - An Android device you own or are authorized to audit
 
+ADB must be installed on the computer running this tool, not on the phone.
+Google's official download and instructions are on the
+[SDK Platform-Tools page](https://developer.android.com/tools/releases/platform-tools).
+
+### Windows ADB setup
+
+1. Download the Windows Platform-Tools ZIP from Google's page above.
+2. Extract its `platform-tools` folder to
+   `%LOCALAPPDATA%\Android\Sdk\platform-tools` (for example,
+   `C:\Users\YourName\AppData\Local\Android\Sdk\platform-tools`).
+3. Add that folder to your **user** `Path` environment variable, then restart
+   the terminal or VS Code so it reads the updated PATH.
+4. Verify with `adb version` and `where.exe adb`.
+
+This checker also looks for `adb.exe` in that standard Windows folder. If ADB
+is installed elsewhere, pass its full path with `--adb`, for example:
+
+```text
+python pegasus_privacy.py --confirm-owned-device --adb "C:\Android\platform-tools\adb.exe"
+```
+
 On the phone, enable Developer options and USB debugging, connect it, unlock
 the screen, and accept the Android debugging authorization prompt. You can
 check the connection with `adb devices`.

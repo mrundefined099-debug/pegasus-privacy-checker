@@ -1,5 +1,7 @@
 import unittest
 from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pegasus_privacy as privacy
@@ -84,6 +86,39 @@ class CollectionTests(unittest.TestCase):
             command = invocation.args[0]
             self.assertEqual(command, ["adb", "-s", "local-id", "shell", "getprop", name])
             self.assertNotIn("shell", invocation.kwargs)
+
+
+class AdbPathTests(unittest.TestCase):
+    def test_resolves_an_explicit_adb_path(self):
+        with TemporaryDirectory() as temporary_directory:
+            adb_path = Path(temporary_directory) / "adb.exe"
+            adb_path.write_text("", encoding="utf-8")
+            self.assertEqual(privacy.resolve_adb_path(str(adb_path)), str(adb_path))
+
+    def test_rejects_a_missing_explicit_adb_path(self):
+        with self.assertRaisesRegex(privacy.AuditError, "--adb"):
+            privacy.resolve_adb_path("missing-adb-executable")
+
+    @unittest.skipUnless(privacy.os.name == "nt", "Windows SDK path only")
+    def test_finds_adb_in_the_standard_windows_sdk_location(self):
+        with TemporaryDirectory() as temporary_directory:
+            adb_path = (
+                Path(temporary_directory)
+                / "Android"
+                / "Sdk"
+                / "platform-tools"
+                / "adb.exe"
+            )
+            adb_path.parent.mkdir(parents=True)
+            adb_path.write_text("", encoding="utf-8")
+            with patch("pegasus_privacy.shutil.which", return_value=None):
+                with patch.dict(
+                    "pegasus_privacy.os.environ",
+                    {"LOCALAPPDATA": temporary_directory},
+                ):
+                    self.assertEqual(
+                        privacy.resolve_adb_path(None), str(adb_path)
+                    )
 
 
 if __name__ == "__main__":
